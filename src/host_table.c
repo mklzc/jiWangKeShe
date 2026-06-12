@@ -4,6 +4,24 @@
 #include <stdio.h>
 #include <string.h>
 
+static int parse_action(const char *s, HostAction *action)
+{
+    if (strcmp(s, "block") == 0) {
+        *action = HOST_ACTION_BLOCK;
+        return 1;
+    }
+    if (strcmp(s, "resolve") == 0) {
+        *action = HOST_ACTION_RESOLVE;
+        return 1;
+    }
+    if (strcmp(s, "forward") == 0) {
+        *action = HOST_ACTION_FORWARD;
+        return 1;
+    }
+
+    return 0;
+}
+
 int load_host_table(const char *filename, HostTable *table)
 {
     FILE *fp;
@@ -19,14 +37,16 @@ int load_host_table(const char *filename, HostTable *table)
     while (fgets(line, sizeof(line), fp)) {
         char ip[64];
         char domain[MAX_HOST_LEN + 1];
+        char action_text[32];
         HostEntry *entry;
-
+        int fields;
         trim_line(line);
         if (line[0] == '\0' || line[0] == '#') {
             continue;
         }
 
-        if (sscanf(line, "%63s %255s", ip, domain) != 2) {
+        fields = sscanf(line, "%63s %255s %31s", ip, domain, action_text);
+        if (fields != 3) {
             continue;
         }
 
@@ -36,7 +56,17 @@ int load_host_table(const char *filename, HostTable *table)
         }
 
         entry = &table->entries[table->count];
+        entry->action = HOST_ACTION_RESOLVE;
+        entry->addr.s_addr = 0;
+
+        lower_string(ip);
+        lower_string(domain);
+        lower_string(action_text);
+
         if (inet_pton(AF_INET, ip, &entry->addr) != 1) {
+            continue;
+        }
+        if (!parse_action(action_text, &entry->action)) {
             continue;
         }
 
