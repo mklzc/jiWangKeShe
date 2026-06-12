@@ -36,9 +36,16 @@ typedef enum {
     DEBUG_VERBOSE = 2
 } DebugLevel;
 
+typedef enum {
+    HOST_ACTION_RESOLVE = 0,
+    HOST_ACTION_BLOCK = 1,
+    HOST_ACTION_FORWARD = 2
+} HostAction;
+
 typedef struct {
     char domain[MAX_HOST_LEN + 1];
     struct in_addr addr;
+    HostAction action;
 } HostEntry;
 
 typedef struct {
