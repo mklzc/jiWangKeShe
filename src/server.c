@@ -118,7 +118,7 @@ static void answer_from_table(SOCKET sock, const u8 *packet,
     u8 response[DNS_MAX_PACKET];
     int response_len;
 
-    if (entry->addr.s_addr == 0) {
+    if (entry->action == HOST_ACTION_BLOCK) {
         response_len = dns_build_name_error(packet, question, response);
         debug_log(DEBUG_BRIEF, "blocked: %s\n", question->domain);
     } else {
@@ -151,9 +151,22 @@ static void handle_client_query(SOCKET sock, u8 *packet, int len,
               read_u16(packet), question.domain, question.qtype, question.qclass);
 
     entry = find_host_entry(table, question.domain);
-    if (entry && question.qtype == DNS_TYPE_A && question.qclass == DNS_CLASS_IN) {
-        answer_from_table(sock, packet, client, &question, entry);
-        return;
+    if (entry) {
+        if (entry->action == HOST_ACTION_FORWARD) {
+            forward_to_upstream(sock, packet, len, client, upstream, pending,
+                                id_seed, &question);
+            return;
+        }
+
+        if (entry->action == HOST_ACTION_BLOCK) {
+            answer_from_table(sock, packet, client, &question, entry);
+            return;
+        }
+
+        if (question.qtype == DNS_TYPE_A && question.qclass == DNS_CLASS_IN) {
+            answer_from_table(sock, packet, client, &question, entry);
+            return;
+        }
     }
 
     forward_to_upstream(sock, packet, len, client, upstream, pending,
